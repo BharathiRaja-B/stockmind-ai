@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stockmind-ai-api"
+version = "0.2.0"
+description = "Stock market intelligence API"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115,<1.0",
+  "uvicorn[standard]>=0.30,<1.0",
+  "pydantic-settings>=2.5,<3.0",
+  "sqlalchemy>=2.0,<3.0",
+  "psycopg[binary]>=3.2,<4.0",
+  "pandas>=2.2,<3.0",
+  "numpy>=2.0,<3.0",
+  "scikit-learn>=1.5,<2.0",
+  "joblib>=1.4,<2.0",
+  "yfinance>=0.2.50,<1.0",
+  "httpx>=0.27,<1.0",
+  "alembic>=1.13,<2.0",
+  "PyJWT>=2.8,<3.0",
+  "argon2-cffi>=23.1,<26.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3,<10.0", "httpx>=0.27,<1.0", "ruff>=0.6,<1.0"]
+boosting = ["xgboost>=2.0,<4.0", "lightgbm>=4.0,<5.0"]
+time-series = ["statsmodels>=0.14,<1.0"]
+deep-learning = ["torch>=2.2,<3.0"]
+news-nlp = ["transformers>=4.44,<5.0", "torch>=2.2,<3.0"]
+all-ml = ["xgboost>=2.0,<4.0", "lightgbm>=4.0,<5.0", "statsmodels>=0.14,<1.0", "torch>=2.2,<3.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+exclude = ["tests*"]
