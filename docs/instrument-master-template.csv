@@ -1,0 +1,3 @@
+symbol,exchange,name,isin,sector,industry,listing_status,security_type
+RELIANCE,NSE,Reliance Industries Limited,INE002A01018,Energy,Oil Gas and Conglomerates,ACTIVE,EQUITY
+TCS,NSE,Tata Consultancy Services Limited,INE467B01029,Information Technology,IT Services,ACTIVE,EQUITY

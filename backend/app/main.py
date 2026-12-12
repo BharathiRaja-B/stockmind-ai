@@ -13,6 +13,7 @@ from app.api.news import router as news_router
 from app.api.assistant import router as assistant_router
 from app.api.portfolio import router as portfolio_router
 from app.api.automation import router as automation_router
+from app.api.instruments import router as instruments_router
 from app.automation.runner import start_scheduler
 from app.core.config import get_settings
 from app.core.security import get_current_user
@@ -49,6 +50,7 @@ app.include_router(news_router, prefix=settings.api_v1_prefix, dependencies=prot
 app.include_router(assistant_router, prefix=settings.api_v1_prefix)
 app.include_router(portfolio_router, prefix=settings.api_v1_prefix)
 app.include_router(automation_router, prefix=settings.api_v1_prefix, dependencies=protected)
+app.include_router(instruments_router, prefix=settings.api_v1_prefix, dependencies=protected)
 
 
 @app.get("/", tags=["system"])

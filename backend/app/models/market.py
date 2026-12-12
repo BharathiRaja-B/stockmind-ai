@@ -16,6 +16,11 @@ class Stock(Base):
     name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     exchange: Mapped[str] = mapped_column(String(16), index=True)
     currency: Mapped[str] = mapped_column(String(8), default="USD")
+    isin: Mapped[str | None] = mapped_column(String(12), nullable=True, index=True)
+    sector: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    industry: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    security_type: Mapped[str] = mapped_column(String(32), default="EQUITY")
+    listing_status: Mapped[str] = mapped_column(String(24), default="UNKNOWN", index=True)
     data_provider: Mapped[str] = mapped_column(String(32), default="yahoo_finance")
     bars: Mapped[list["MarketBar"]] = relationship(back_populates="stock", cascade="all, delete-orphan")
 
