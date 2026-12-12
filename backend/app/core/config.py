@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=45.0, ge=5.0, le=180.0, validation_alias="LLM_TIMEOUT_SECONDS")
     jwt_secret_key: str = Field(default="dev-only-change-this-secret-before-deployment", validation_alias="JWT_SECRET_KEY")
     access_token_minutes: int = Field(default=60, ge=5, le=1440, validation_alias="ACCESS_TOKEN_MINUTES")
+    automation_enabled: bool = Field(default=False, validation_alias="STOCKMIND_AUTOMATION_ENABLED")
 
     @field_validator("database_url", mode="before")
     @classmethod

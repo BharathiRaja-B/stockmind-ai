@@ -19,9 +19,13 @@ services:
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: CORS_ORIGINS
-        value: https://stockmind-ai-web.onrender.com
+        value: https://stockmind-ai-web-5j00.onrender.com
       - key: ACCESS_TOKEN_MINUTES
         value: "60"
+      - key: STOCKMIND_AUTOMATION_ENABLED
+        value: "true"
+      - key: STOCKMIND_WATCHLIST
+        value: RELIANCE:NSE,TCS:NSE,INFY:NSE,HDFCBANK:NSE,ITC:NSE
       - key: STOCKMIND_SENTIMENT_MODEL
         value: lexicon
       - key: STOCKMIND_ARTIFACT_DIR
@@ -38,14 +42,13 @@ services:
   - type: web
     name: stockmind-ai-web
     runtime: static
-    buildCommand: cd frontend && npm install --no-audit --no-fund && npm run build
-    staticPublishPath: frontend/dist
+    rootDir: frontend
+    buildCommand: npm install --no-audit --no-fund && npm run build
+    staticPublishPath: ./dist
     autoDeployTrigger: commit
     envVars:
-      - key: NODE_VERSION
-        value: 22.16.0
       - key: VITE_API_BASE_URL
-        value: https://stockmind-ai-api.onrender.com/api
+        value: https://stockmind-ai-api-5j00.onrender.com/api
     routes:
       - type: rewrite
         source: /*

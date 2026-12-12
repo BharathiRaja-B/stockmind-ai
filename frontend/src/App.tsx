@@ -12,6 +12,7 @@ type Indicator = { latest: Record<string, number | string | null>; data_status: 
 type NavItem = { label: string; icon: typeof LayoutDashboard; group: string }
 const navigation: NavItem[] = [
   { label: 'Overview', icon: LayoutDashboard, group: 'WORKSPACE' },
+  { label: 'Daily opportunities', icon: Sparkles, group: 'WORKSPACE' },
   { label: 'Stock explorer', icon: Search, group: 'WORKSPACE' },
   { label: 'Technical analysis', icon: LineChart, group: 'RESEARCH' },
   { label: 'AI predictions', icon: Sparkles, group: 'RESEARCH' },
@@ -141,6 +142,8 @@ function AuthenticatedApp({onSignOut}:{onSignOut:()=>void}) {
         <section className="bottom-grid"><div className="surface"><div className="surface-heading"><div><div className="eyebrow">QUICK RESEARCH</div><h3>Analyze selected instrument</h3></div><LineChart size={18} className="muted-icon"/></div><div className="selected-stock"><div className="selected-symbol">{symbol || '—'}</div><div><b>{history ? `${history.exchange} · ${history.interval}` : 'No instrument selected'}</b><small>{history?.data_status ? `Data classification: ${history.data_status}` : 'Select a stored instrument or sync new data'}</small></div></div><div className="action-row"><button className="button button-primary" onClick={() => selectPage('Technical analysis')} disabled={!history}><Activity size={15}/> Technicals</button><button className="button button-secondary" onClick={() => selectPage('AI predictions')} disabled={!symbol}><Sparkles size={15}/> Forecast</button></div></div><div className="surface integrity-surface"><div className="surface-heading"><div><div className="eyebrow">RESEARCH PRINCIPLES</div><h3>Trust over hype</h3></div><ShieldCheck size={18} className="positive-icon"/></div><ul className="principle-list"><li><span>01</span> Chronological model validation</li><li><span>02</span> No fabricated market observations</li><li><span>03</span> Forecast uncertainty is disclosed</li></ul></div></section>
       </>}
 
+      {page === 'Daily opportunities' && <AutoResearchPanel />}
+
       {page === 'Stock explorer' && <section className="surface page-surface"><div className="eyebrow">INSTRUMENT DIRECTORY</div><h2>Stock explorer</h2><p className="section-desc">Browse instruments already stored in your database, or request historical data from the configured provider.</p><div className="explorer-controls"><div className="search-box"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search symbol, name, exchange"/></div><select value={exchange} onChange={e => setExchange(e.target.value)}><option>NSE</option><option>BSE</option><option>NYSE</option><option>NASDAQ</option></select><button className="button button-primary" onClick={syncStock} disabled={!symbol || syncBusy}>{syncBusy ? <RefreshCw className="spin" size={15}/> : <Database size={15}/>} Sync selected</button></div><div className="table-wrap"><table><thead><tr><th>SYMBOL</th><th>NAME</th><th>EXCHANGE</th><th>CURRENCY</th><th>PROVIDER</th><th></th></tr></thead><tbody>{filteredStocks.map(s => <tr key={`${s.exchange}-${s.symbol}`}><td><b>{s.symbol}</b></td><td>{s.name || '—'}</td><td>{s.exchange}</td><td>{s.currency}</td><td>{s.provider}</td><td><button className="table-action" onClick={() => { setSymbol(s.symbol); setExchange(s.exchange); selectPage('Technical analysis') }}>Analyze</button></td></tr>)}</tbody></table>{!filteredStocks.length && <EmptyState title="No stored stocks yet" text="Enter a symbol in the sync workflow after selecting an exchange. The backend will fetch and validate historical data."/>}</div><div className="sync-form"><div><b>Fetch a new instrument</b><small>Historical provider data only. Availability and licensing depend on provider terms.</small></div><input aria-label="Stock symbol" value={symbol} onChange={e => setSymbol(e.target.value.toUpperCase())} placeholder="e.g. RELIANCE"/><button className="button button-primary" onClick={syncStock} disabled={!symbol || syncBusy}>{syncBusy ? 'Syncing…' : 'Fetch 2 years'}</button></div></section>}
 
       {page === 'Technical analysis' && <section className="page-surface"><div className="page-title-row"><div><div className="eyebrow">INDICATOR WORKBENCH</div><h2>Technical analysis</h2><p className="section-desc">Causal indicators calculated from stored OHLCV history. Warm-up values may be unavailable.</p></div><button className="button button-secondary" onClick={() => loadStockData()}><RefreshCw size={15}/> Refresh</button></div><StockPicker symbol={symbol} exchange={exchange} stocks={stocks} onSymbol={setSymbol} onExchange={setExchange}/>{indicators?.latest ? <><div className="indicator-grid">{Object.entries(indicators.latest).filter(([k,v]) => k !== 'timestamp' && typeof v === 'number' && v !== null).map(([key, value]) => <div className="indicator-card" key={key}><small>{key.replaceAll('_',' ').toUpperCase()}</small><b>{Number(value).toFixed(3)}</b></div>)}</div><div className="surface methodology"><ShieldCheck size={17}/><span>{indicators.count} observations · {indicators.provider} · {indicators.data_status}. {" "} {`Values are calculated from past and current bars only.`}</span></div></> : <EmptyState title="Technical indicators unavailable" text={error || 'Select a stock with stored history. Use Stock Explorer to fetch historical data first.'}/>}</section>}
@@ -159,6 +162,41 @@ function AuthenticatedApp({onSignOut}:{onSignOut:()=>void}) {
       <footer className="app-footer"><span>STOCKMIND AI <i/> FINANCIAL MARKET INTELLIGENCE</span><span>For research and education · Not a broker or execution system</span></footer>
     </main>
   </div>
+}
+
+
+function AutoResearchPanel() {
+  const [status, setStatus] = useState<Record<string, any> | null>(null)
+  const [signals, setSignals] = useState<Record<string, any>[]>([])
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const refresh = async () => {
+    setLoading(true); setError('')
+    try {
+      const [s, r] = await Promise.all([
+        api<Record<string, any>>('/automation/status'),
+        api<{signals: Record<string, any>[]}>(`/signals?limit=100`),
+      ])
+      setStatus(s); setSignals(r.signals)
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not load automated research') }
+    finally { setLoading(false) }
+  }
+  useEffect(() => { void refresh() }, [])
+  return <section className="page-surface">
+    <div className="page-title-row"><div><div className="eyebrow">AUTOMATED MARKET RESEARCH</div><h2>Daily opportunities</h2><p className="section-desc">StockMind synchronizes its configured watchlist, validates candidate models and publishes research signals automatically.</p></div><button className="button button-secondary" onClick={() => void refresh()}><RefreshCw size={15}/> Refresh</button></div>
+    {error && <p className="inline-error">{error}</p>}
+    {status && <div className="metric-grid">
+      <Metric label="AUTOMATION" value={status.enabled ? 'Enabled' : 'Disabled'} detail={status.running ? 'Scan currently running' : 'Background daily scan'} icon={RefreshCw} tone={status.enabled ? 'positive' : ''}/>
+      <Metric label="WATCHLIST" value={String((status.watchlist || []).length)} detail={(status.watchlist || []).map((x:any)=>x.symbol).join(' · ')} icon={Search}/>
+      <Metric label="LAST SCAN" value={status.last_completed_at ? new Date(status.last_completed_at).toLocaleDateString() : 'Pending'} detail={status.last_completed_at ? new Date(status.last_completed_at).toLocaleTimeString() : 'First scheduled scan runs shortly after service startup'} icon={Clock3}/>
+      <Metric label="LATEST SIGNALS" value={String(signals.length)} detail="Stored research assessments" icon={BarChart3}/>
+    </div>}
+    {status?.last_result && <div className="surface methodology"><ShieldCheck size={17}/><span>Last scan: {status.last_result.scanned} scanned · {status.last_result.predictions} forecasts · {status.last_result.signals} signals · {status.last_result.rejected_candidates} rejected model candidates.</span></div>}
+    <div className="surface table-surface"><div className="surface-heading"><div><div className="eyebrow">LATEST RESEARCH OUTPUT</div><h3>Stock assessments</h3></div><span className="count-badge">{signals.length}</span></div>
+      {loading ? <EmptyState busy title="Loading opportunities" text="Retrieving the latest stored assessments."/> : signals.length ? <div className="table-wrap"><table><thead><tr><th>STOCK</th><th>ASSESSMENT</th><th>REFERENCE</th><th>ENTRY RANGE</th><th>STOP LOSS</th><th>TARGET 1</th><th>UPDATED</th></tr></thead><tbody>{signals.map((s,i)=><tr key={String(s.id || i)}><td><b>{s.symbol}</b><small>{s.exchange} · {s.horizon}d</small></td><td><span className={`status-label ${s.classification === 'BUY' ? 'online' : s.classification === 'SELL' ? 'offline' : ''}`}>{s.classification}</span></td><td>{s.reference_price == null ? '—' : Number(s.reference_price).toFixed(2)}</td><td>{s.entry_low == null ? '—' : `${Number(s.entry_low).toFixed(2)} – ${Number(s.entry_high).toFixed(2)}`}</td><td>{s.stop_loss == null ? '—' : Number(s.stop_loss).toFixed(2)}</td><td>{s.target_1 == null ? '—' : Number(s.target_1).toFixed(2)}</td><td>{s.created_at ? new Date(s.created_at).toLocaleString() : '—'}</td></tr>)}</tbody></table></div> : <EmptyState title="No research signals yet" text="The first scheduled scan must complete and at least one candidate model must pass validation. Rejected models will not produce forecasts."/>}
+    </div>
+    <div className="disclaimer"><ShieldCheck size={17}/> BUY / HOLD / SELL are algorithmic research classifications, not personalized investment advice or guaranteed outcomes. StockMind does not place orders. Market data may be delayed or unavailable.</div>
+  </section>
 }
 
 function AuthPanel({onAuthenticated}:{onAuthenticated:(token:string)=>void}) {

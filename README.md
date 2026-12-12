@@ -314,32 +314,59 @@ pytest -q
 Do not use `Base.metadata.create_all()` as a production migration strategy. Back up the database before applying migrations.
 
 
-## Free deployment (Render + Supabase)
+## Deploy to Render
 
-This repository's `render.yaml` is configured for a $0 hobby deployment:
+A Render Blueprint is included at the repository root (`render.yaml`). It creates:
 
-- `stockmind-ai-api`: Render Free Python web service.
-- `stockmind-ai-web`: Render free static site.
-- PostgreSQL: Supabase Free project (created separately; no Render database is provisioned).
+- `stockmind-ai-api`: FastAPI service in Singapore, using the Python runtime.
+- `stockmind-ai-web`: React static site served over Render's CDN.
+- `stockmind-ai-db`: managed PostgreSQL 16 database in Singapore.
+- A 1 GB persistent disk mounted at `/var/data` for versioned ML model artifacts.
 
-### Setup
+### Deployment steps
 
-1. Create a Supabase project on the Free plan.
-2. In Supabase, open **Project Settings → Database → Connect** and copy the PostgreSQL connection string. Prefer the Session pooler connection string if the direct connection is not reachable from your host. Do not share this string publicly.
-3. In Render, choose **New → Blueprint** and connect this GitHub repository.
-4. Review the Blueprint. It should create only the free API service and free static site; it must not create a paid database or persistent disk.
-5. When prompted for `DATABASE_URL`, paste the Supabase PostgreSQL connection string. Render generates `JWT_SECRET_KEY` automatically.
-6. Deploy and wait for both services to finish.
-7. Verify the API at `https://stockmind-ai-api.onrender.com/api/health` and readiness at `https://stockmind-ai-api.onrender.com/api/ready`.
-8. Open `https://stockmind-ai-web.onrender.com` and test registration/login.
+1. Push this repository to a GitHub repository that your Render account can access.
+2. In Render, choose **New → Blueprint** and connect that repository.
+3. Render reads `render.yaml`; review the services and costs before applying.
+4. Apply the Blueprint. Render generates `JWT_SECRET_KEY` and injects the PostgreSQL connection string.
+5. Wait for the API and static-site deploys to complete. The API health check is `/api/ready`.
+6. Open `https://stockmind-ai-web.onrender.com`, register a user, then synchronize a stock's historical data.
 
-### $0-tier limitations (important)
+The frontend uses `https://stockmind-ai-api.onrender.com/api` as its API base URL, and the API CORS allowlist is restricted to the deployed frontend origin. If you change either Render service name, update both values in `render.yaml` before deploying.
 
-- Render Free web services spin down after 15 minutes without inbound traffic. The first request after sleep can take about a minute.
-- Render Free services have ephemeral filesystems. Trained model artifacts written to `/tmp/stockmind-artifacts` can disappear after a restart, spin-down, or redeploy. Do not rely on hosted model artifacts as permanent storage; run heavier training locally and expect to retrain/re-upload after restarts until durable artifact storage is added.
-- Supabase Free currently includes a 500 MB database and pauses projects after a week of low activity. It has no automatic backups on the Free plan. Keep independent backups of important data.
-- Free hosting is suitable for a demo, learning project, and low-traffic prototype—not a production trading or financial service.
-- LLM mode is disabled by default (`LLM_PROVIDER=none`) to avoid requiring a paid API key. External market-data providers may also impose their own free-tier limits or require paid plans.
-- Stay within each provider's free quotas. Do not add a payment method or upgrade a service if the requirement is strictly $0.
+### Render cost and free-tier limitations
 
-Never commit `.env`, database credentials, JWT secrets, or API keys. Set secrets only in Render/Supabase dashboards.
+The included Blueprint intentionally uses a Starter API service plus a Basic 256 MB PostgreSQL database and a 1 GB persistent disk. Render's current published pricing lists Starter web services at approximately USD 7/month, Basic 256 MB Postgres at approximately USD 6/month, and persistent disks at USD 0.25/GB/month. The static frontend is free. Confirm current prices and taxes in your Render dashboard before applying the Blueprint.
+
+This avoids Render's Free Postgres 30-day expiration and preserves trained model artifacts across deploys. The API's Starter instance does not spin down like a Free web service. This is a low-resource initial deployment, not a high-availability production configuration.
+
+### Optional LLM configuration
+
+The deployment starts in `LLM_PROVIDER=none` mode so it does not require a paid LLM key. To enable a compatible provider later, set `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY` in the API service's Render environment settings. Never put secrets in `render.yaml` or frontend variables.
+
+### Deployment verification
+
+After deployment, verify:
+
+- `https://stockmind-ai-api.onrender.com/api/health` returns `status: ok`.
+- `https://stockmind-ai-api.onrender.com/api/ready` returns `status: ready` and `database: connected`.
+- The frontend loads and registration/login work.
+- Market synchronization stores real provider data and labels its freshness correctly.
+- A model can be evaluated and its artifact is written under `/var/data/stockmind-artifacts`.
+
+Do not consider the deployment complete until these live checks pass. The local automated tests do not substitute for Render deployment verification.
+
+
+## Phase 15 — Daily automated research
+
+The Render API service can run a background research scan once every 24 hours. It starts one minute after API startup and uses the configured watchlist. For each instrument it:
+
+1. Synchronizes up to five years of daily Yahoo Finance OHLCV history.
+2. Skips instruments without at least 260 observations.
+3. Evaluates Ridge, Extra Trees and Gradient Boosting using the existing purged chronological walk-forward gate. It does not promote a model unless it beats the zero-return MAE baseline and achieves directional accuracy above 50%.
+4. Selects the eligible candidate with the lowest out-of-sample MAE, then generates a five-trading-day forecast and rule-based research classification.
+5. Stores the forecast, supporting metrics, timestamp and any BUY/HOLD/SELL/AVOID assessment. No broker connection or order placement exists.
+
+The initial watchlist is `RELIANCE:NSE,TCS:NSE,INFY:NSE,HDFCBANK:NSE,ITC:NSE`. Change `STOCKMIND_WATCHLIST` in Render API environment settings to a comma-separated list of `SYMBOL:EXCHANGE` pairs. Set `STOCKMIND_AUTOMATION_ENABLED=false` to disable the scheduler. `GET /api/automation/status` reports scheduler state and is authenticated. The frontend's **Daily opportunities** page displays the stored assessments.
+
+**Operational constraints:** this first implementation runs inside the single Render API process, so keep the API service at one instance to avoid duplicate scans. The schedule is an interval from process startup, not an exchange-calendar-aware market-open scheduler. Yahoo Finance is a research/prototyping source and may be delayed, incomplete or rate-limited. The watchlist is intentionally limited; this does not scan every listed security. If no model passes validation, StockMind publishes no forecast for that instrument. The system never places orders.

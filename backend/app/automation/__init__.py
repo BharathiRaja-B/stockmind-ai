@@ -1,0 +1,1 @@
+"""Scheduled market research automation."""

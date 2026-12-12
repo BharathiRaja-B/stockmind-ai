@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -10,14 +12,23 @@ from app.api.backtesting import router as backtesting_router
 from app.api.news import router as news_router
 from app.api.assistant import router as assistant_router
 from app.api.portfolio import router as portfolio_router
+from app.api.automation import router as automation_router
+from app.automation.runner import start_scheduler
 from app.core.config import get_settings
 from app.core.security import get_current_user
 
 settings = get_settings()
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    start_scheduler()
+    yield
+
+
 app = FastAPI(
     title=settings.app_name,
     description="Market data, quantitative analysis, model evaluation and portfolio research API.",
-    version="0.2.0",
+    version="0.3.0",
+    lifespan=lifespan,
 )
 app.add_middleware(
     CORSMiddleware,
@@ -37,6 +48,7 @@ app.include_router(backtesting_router, prefix=settings.api_v1_prefix, dependenci
 app.include_router(news_router, prefix=settings.api_v1_prefix, dependencies=protected)
 app.include_router(assistant_router, prefix=settings.api_v1_prefix)
 app.include_router(portfolio_router, prefix=settings.api_v1_prefix)
+app.include_router(automation_router, prefix=settings.api_v1_prefix, dependencies=protected)
 
 
 @app.get("/", tags=["system"])
